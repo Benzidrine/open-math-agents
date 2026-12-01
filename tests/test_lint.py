@@ -108,6 +108,14 @@ lint(RF, GOOD_RED.replace("lemma helper", "def Cheat : Prop := True\nlemma helpe
 lint(RF, GOOD_RED.replace("def H1 : Prop :=", f"private abbrev Tgt : Prop := {P['decl']}\n\ndef H1 : Prop :=").replace("∀ k : ℕ, 3 ≤ k → 0 < k", "Tgt"),
      False, "local alias", "reduction: hypothesis reaches the target through a local alias")
 lint(RF, GOOD_RED.replace("H1 → H2 → type_of%", "H2 → H1 → type_of%"), False, "theorem main", "reduction: wrong order in main")
+
+# universe-polymorphic reductions: .{u} annotations on hypotheses and the target are accepted
+lint(RF, GOOD_RED.replace("H1 → H2 → type_of% @", "H1.{u} → H2.{u} → type_of% @").replace(f"@{P['decl']} :=", f"@{P['decl']}.{{u}} :="), True, name="reduction: universe-annotated main header")
+lint(RF, GOOD_RED.replace("def H1 : Prop :=", "def H1.{u} : Prop :="), True, name="reduction: universe-annotated def")
+lint(RF, GOOD_RED.replace("def H1 : Prop :=", "def H1.{u} : Prop :=").replace("H1 → H2 → type_of% @", "H1.{u} → H2 → type_of% @"), True, name="reduction: universe-annotated def and header")
+# a dotted-Arxiv import (guillemetted) is the catalog's expected first import
+dotted = next(p for p in CAT["problems"] if p["id"] == "HopfAlgebraCohomology.cohomologyRing_finiteType")
+lint("proofs/" + dotted["id"] + ".lean", f"import {dotted['module']}\n\ntheorem OMA.solution : type_of% @{dotted['decl']} := by\n  exact?\n", True, name="proof: dotted-Arxiv import accepted")
 # the same alias in other shapes, and an honest local definition that does not name the target
 T_ = f"type_of% @{P['decl']}"
 for alias_name, alias in [

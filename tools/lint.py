@@ -207,7 +207,7 @@ def strip_comments(s):
 def hypotheses(code):
     """H1..Hk definitions of a reduction file, in order."""
     found = {}
-    for m in re.finditer(r"^def\s+H([1-9])\s*:\s*Prop\s*:=\s*(.*?)(?=^\s*(?:def|theorem|lemma|end|namespace|open|section|variable|@\[)\b|\Z)",
+    for m in re.finditer(r"^def\s+H([1-9])(?:\.\{[^}]*\})?\s*:\s*Prop\s*:=\s*(.*?)(?=^\s*(?:def|theorem|lemma|end|namespace|open|section|variable|@\[)\b|\Z)",
                          code, re.S | re.M):
         found[int(m.group(1))] = m.group(2).strip()
     return found
@@ -601,7 +601,7 @@ else:  # reduction
     if len(set(hs.values())) != len(hs):
         errors.append("two hypotheses are identical")
     others = re.findall(r"^\s*(?:noncomputable\s+)?(def|abbrev|structure|inductive|class|instance)\s+(\S+)", code, re.M)
-    extra = [name for kind, name in others if not (kind == "def" and re.fullmatch(r"H[1-9]", name))]
+    extra = [name for kind, name in others if not (kind == "def" and re.fullmatch(r"H[1-9](?:\.\{[^}]*\})?", name))]
     if extra:
         errors.append(f"only the H definitions may be declared (lemmas are fine): {', '.join(extra[:5])}")
     # A hypothesis can still be the target reached through a local Prop alias:
@@ -622,8 +622,8 @@ else:  # reduction
     for j, hm in enumerate(heads):
         kind, name = hm.group(1), hm.group(2)
         body = code[hm.end():heads[j + 1].start() if j + 1 < len(heads) else len(code)]
-        if kind == "def" and re.fullmatch(r"H[1-9]", name):
-            htext[int(name[1])] = body
+        if kind == "def" and (_h := re.fullmatch(r"H([1-9])(?:\.\{[^}]*\})?", name)):
+            htext[int(_h.group(1))] = body
         elif kind in ("def", "abbrev", "instance", "structure", "class", "inductive", "opaque") and name:
             local[name.split(".")[-1]] = body
     tgt_names = set()
@@ -656,10 +656,10 @@ else:  # reduction
         if via:
             errors.append(f"H{i} reaches the target through the local alias {', '.join(via[:3])} (a definition built "
                           "from the target): state each hypothesis itself, as a lemma easier than the target")
-    chain = r"\s*→\s*".join(f"H{i}" for i in range(1, k + 1))
-    tgt = re.escape(target["statement"])
+    chain = r"\s*→\s*".join(r"H%d(?:\.\{[^}]*\})?" % i for i in range(1, k + 1))
+    tgt = re.escape(target["statement"]) + r"(?:\.\{[^}]*\})?"
     if k and len(re.findall(r"\btheorem\s+main\s*:\s*" + chain + r"\s*→\s*" + tgt + r"\s*:=", code)) != 1:
-        errors.append(f"must contain exactly one `theorem main : {' → '.join(f'H{i}' for i in range(1, k + 1))} → {target['statement']} := ...`")
+        errors.append(f"must contain exactly one `theorem main : {' → '.join(f'H{i}' for i in range(1, k + 1))} → {target['statement']} := ...` (a `.{u}` universe annotation may follow each H and the target)")
     theorem = f"{ns}.main"
     out["hypotheses"] = [hs[i] for i in sorted(hs)]
     out["module"] = module_of(pid)

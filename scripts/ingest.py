@@ -136,7 +136,8 @@ def parse_file(path, rel):
     text = open(path, encoding="utf-8").read()
     lines = text.splitlines()
     module = "FormalConjectures." + ".".join(
-        "«%s»" % p if re.match(r"^\d", p) else p for p in rel[len("FormalConjectures/"):-5].split("/")
+        "«%s»" % p if not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_']*", p) else p
+        for p in rel[len("FormalConjectures/"):-5].split("/")
     )
     title = file_title(text)
     refs = file_refs(text)

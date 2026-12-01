@@ -5,6 +5,7 @@
 set -uo pipefail
 FILE="$1"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+case "$FILE" in /*) ABS_FILE="$FILE" ;; *) ABS_FILE="$ROOT/$FILE" ;; esac
 # The verdict path is made absolute now: the script later moves into the formal-conjectures checkout, and a relative
 # path would land the verdict there instead of where the caller looks for it.
 if [ -n "${2:-}" ]; then OUT="$(cd "$(dirname "$2")" && pwd)/$(basename "$2")"; else OUT=/dev/stdout; fi
@@ -128,15 +129,28 @@ if not t or not th or ty == "statement":
 root = ("type_of% @_root_." + t[len("type_of% @"):]) if t.startswith("type_of% @") else ("_root_." + t)
 if ty == "reduction":
     ns = th[: -len(".main")]
-    chain = "".join("_root_.%s.H%d → " % (ns, i) for i in range(1, len(d.get("hypotheses") or []) + 1))
-    print("example : %s%s := _root_.%s" % (chain, root, th))
+    # Universe-polymorphic reductions: the guard must use the file universes on the
+    # hypotheses and the target, else fresh universe variables mismatch main.
+    universes = ""
+    try:
+        import re as _re
+        text = open(sys.argv[2], encoding="utf-8").read() if len(sys.argv) > 2 else ""
+        m = _re.search(r"^\s*universe\s+(.+?)\s*(?:\n|$)", text, _re.M)
+        if m:
+            names = m.group(1).split()
+            if names:
+                universes = ".{" + ",".join(names) + "}"
+    except Exception:
+        universes = ""
+    chain = "".join("_root_.%s.H%d%s → " % (ns, i, universes) for i in range(1, len(d.get("hypotheses") or []) + 1))
+    print("example : %s%s%s := _root_.%s" % (chain, root, universes, th))
 elif d.get("skipAxiomsOf"):
     print("example : _root_.%s = _root_.OMA.answer → %s := _root_.%s" % (d["skipAxiomsOf"][0], root, th))
 elif th.endswith(".disproof"):
     print("example : ¬ (%s) := _root_.%s" % (root, th))
 else:
     print("example : %s := _root_.%s" % (root, th))
-' "$LINT")"
+' "$LINT" "$ABS_FILE")"
 if [ -n "$SKIP" ]; then
   { cat "$ROOT/$FILE" 2>/dev/null || cat "$FILE"; printf '\n%s\n' "$GUARD"; cat "$ROOT/tools/oma_audit.lean"; printf '\n#oma_axioms %s skipping %s\n' "$THM" "$SKIP"; } > "$SUB"
 else
